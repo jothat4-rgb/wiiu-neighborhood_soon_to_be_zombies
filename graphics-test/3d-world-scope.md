@@ -4,9 +4,24 @@
 
 Build and test a small, believable, fully walkable 3D neighborhood environment before expanding the town or transferring a game build to the Wii U.
 
-This is a test of the complete world: its layout, architecture, interiors, materials, lighting, atmosphere, scale, navigation, and interactive objects—not just a collection of separate meshes.
+The priority at this stage is the **world itself**: map layout, believable scale from the player's viewpoint, architecture, interiors, physics, collision, doors, objects/items, materials, lighting, and navigation. The player character's visible body is deliberately out of scope for now. The initial test uses an invisible first-person player/camera. We can design and add the visible body later without holding up the world.
+
+This is not just a collection of separate meshes. The environment must feel like a real place that the player can move around in and interact with.
 
 Target appearance: realistic early-to-mid PlayStation 3-era quality, aiming above GTA: San Andreas while staying within practical Wii U limits. Prefer smart optimization over obvious visual sacrifices. Reusable construction methods are fine, but the finished houses must not look like repeated copies.
+
+## Player viewpoint and world scale — highest priority
+
+All world dimensions must be judged from the actual first-person camera position and movement scale, not only from overhead views or editor screenshots.
+
+- Use a consistent human-sized player reference for camera height, movement speed, collision width, and step height.
+- The player body remains invisible in this first stage. Do not spend time modeling arms, legs, torso, shadows, or body animations yet.
+- Set house dimensions, door heights, ceiling heights, hallway widths, stairs, furniture, counters, and props relative to the first-person viewpoint.
+- Make rooms feel full-sized when viewed from the normal standing camera position. A room that looks large from above but feels cramped at eye level must be corrected.
+- Test sightlines across rooms, through doorways, from the entrance into the house, and from inside toward windows and the street.
+- Avoid camera clipping through walls, floors, ceilings, furniture, and door panels.
+- Keep a stable first-person camera height while walking, using stairs, and passing through doorways. Camera movement should not make the world appear to change scale.
+- Provide a simple scale reference in the test scene (for example, a human-height measuring marker) for visual inspection; it is a measurement aid, not a visible player character.
 
 ## First test area
 
@@ -31,6 +46,22 @@ The player should feel as though they are inside a real full-size home, not a sm
 - Include ceilings and roof/interior construction so rooms do not feel like open display boxes. Where ceilings are hidden for inspection previews, that must be a preview option, not the actual world design.
 - Furnish rooms with correctly scaled furniture and enough space to walk around it. Include smaller lived-in details such as lamps, curtains, shelves, kitchen items, rugs, pictures, and clutter, without filling every surface.
 - Give each house its own floor plan and furnishing style. Do not simply duplicate one interior and change its colors.
+
+## Map, physics, collision, and objects
+
+The world must behave like a physical environment, not just look convincing.
+
+- Build a continuous map with connected ground surfaces, roads, sidewalks, driveways, lawns, house foundations, steps, and interior floors.
+- Use consistent collision so the player cannot walk through solid walls, closed windows, fences, large furniture, or other solid objects.
+- The player should walk naturally from pavement to curb, driveway, lawn, steps, and interior floors. Avoid invisible bumps, gaps, snagging edges, and unexpected drops.
+- Stairs and steps must be usable with the planned first-person movement and collision. Avoid decorative stairs that cannot actually be climbed.
+- Objects should rest on surfaces correctly: no floating mailboxes, sinking furniture, props intersecting floors, or tree trunks hovering above the ground.
+- Use appropriate physics categories: fixed/static world geometry; movable objects with mass and collision; and interactive objects that respond to a player action.
+- Movable objects should not behave weightlessly, jitter uncontrollably, pass through floors, or launch away from small collisions. Keep physics stable and affordable for Wii U.
+- Use simple collision shapes where possible instead of expensive detailed mesh collision. The visible model can remain detailed.
+- Small decorative clutter can be non-physical when realistic physics would add cost without improving gameplay. Important objects should have intentional collision and interaction behavior.
+- Establish a consistent interaction approach for usable objects, such as doors, drawers, switches, lights, and pickup items. The first test should prove the system with a few representative objects rather than making every decoration interactive.
+- Items intended to be picked up later should have sensible placement, scale, collision, and interaction points. Actual inventory systems can be added after the basic world interaction is working.
 
 ## Interactive doors — required feature
 
@@ -65,18 +96,19 @@ Walking into a house must feel like continuing through the same world.
 
 The test must examine more than polygon meshes:
 
-1. **World layout and scale** — street width, house spacing, room sizes, door heights, ceiling heights, furniture proportions, and whether the area feels believable from a person's viewpoint.
-2. **Terrain and ground** — ground shape, slopes, curbs, sidewalks, driveways, lawn transitions, steps, and objects floating or sinking into the ground.
-3. **Architecture** — wall thickness, roof construction, foundations, trim, window and door placement, room connections, and interior/exterior alignment.
-4. **Materials and surfaces** — believable variation for asphalt, concrete, wood, brick, siding, roofing, glass, soil, grass, painted surfaces, and fabrics; check for stretched textures, visible seams, and excessive repetition.
-5. **Lighting and atmosphere** — daylight, shadows, ambient light, sky, fog/haze, and interior lighting; avoid a flat cartoon appearance.
-6. **Vegetation and outdoor details** — natural placement and variation; avoid obvious repeated tree and bush patterns.
-7. **Interiors** — complete room layouts, furniture scale, ceiling height, doorways, windows, lighting, and whether rooms feel like usable spaces rather than shallow scenery.
-8. **Interactions** — door opening/closing, hinge pivots, collision changes, doorway clearance, and interaction distance/position.
-9. **Collision and navigation** — identify missing or misplaced collision shapes, blocked doorways, impossible steps, snagging corners, and objects a player should not pass through.
-10. **Seamless traversal** — verify that entering and exiting houses does not trigger a cutscene, teleport, fade, or separate scene transition.
-11. **Visibility and performance preparation** — identify objects that can be hidden when not visible, distant detail that can use simpler versions, oversized textures, excessive materials, and expensive lighting or shadows.
-12. **Presentation** — produce overhead, street-level, angled, house close-up, room, doorway, and interior-to-exterior previews so the environment can be judged without launching it on the Wii U.
+1. **Player-view scale** — house size, room proportions, ceiling height, doorway clearance, furniture scale, camera height, and whether spaces feel full-sized at eye level.
+2. **World layout** — street width, house spacing, paths, access to entrances, and natural connections between outdoor and indoor areas.
+3. **Terrain and ground** — ground shape, slopes, curbs, sidewalks, driveways, lawn transitions, steps, and objects floating or sinking into the ground.
+4. **Architecture** — wall thickness, roof construction, foundations, trim, window and door placement, room connections, and interior/exterior alignment.
+5. **Materials and surfaces** — believable variation for asphalt, concrete, wood, brick, siding, roofing, glass, soil, grass, painted surfaces, and fabrics; check for stretched textures, visible seams, and excessive repetition.
+6. **Lighting and atmosphere** — daylight, shadows, ambient light, sky, fog/haze, and interior lighting; avoid a flat cartoon appearance.
+7. **Vegetation and outdoor details** — natural placement and variation; avoid obvious repeated tree and bush patterns.
+8. **Interiors** — complete room layouts, furniture scale, ceiling height, doorways, windows, lighting, and whether rooms feel like usable spaces rather than shallow scenery.
+9. **Physics and collision** — walking surfaces, steps, walls, furniture, movable props, collision gaps, snagging, and object stability.
+10. **Interactions and items** — door opening/closing, switches or drawers where included, pickup-ready objects, interaction range, and collision changes.
+11. **Seamless traversal** — verify that entering and exiting houses does not trigger a cutscene, teleport, fade, or separate scene transition.
+12. **Visibility and performance preparation** — identify objects that can be hidden when not visible, distant detail that can use simpler versions, oversized textures, excessive materials, and expensive lighting or shadows.
+13. **Presentation** — produce overhead, street-level, eye-height, house close-up, room, doorway, and interior-to-exterior previews so the environment can be judged without launching it on the Wii U.
 
 ## Performance and optimization
 
@@ -90,6 +122,7 @@ Record measurable information where available:
 - Lighting and shadow features used.
 - Geometry and texture sizes by house, room, and outdoor area.
 - Collision object counts and complexity.
+- Movable and interactive object counts.
 - Any loading or streaming events used by the runtime.
 
 Use configurable conservative Wii U-oriented warning budgets. Do not label estimates as exact Wii U performance predictions. A desktop render or Android preview proves appearance and asset loading only; it does not prove actual Wii U frame rate.
@@ -104,6 +137,7 @@ Use sensible optimization techniques where they do not visibly harm quality:
 - Keep collision geometry simpler than visible geometry.
 - Use lighting and shadows selectively.
 - Avoid loading every interior's highest-detail assets at once if the eventual runtime cannot fit them in memory. Any background streaming must preserve seamless entry and exit.
+- Keep physics calculations limited to objects that need them; use fixed collision for static scenery.
 
 ## Test viewpoints and actions
 
@@ -111,41 +145,45 @@ Capture and inspect:
 
 - Overhead view of the complete test street.
 - Street-level view in both directions.
-- View approaching each house.
+- First-person eye-height views approaching each house.
 - Close views of each distinct exterior.
 - View from the front door looking into the house.
-- Interior views from normal player eye height.
+- Interior views from the normal standing camera height, with no visible player body.
 - Views across larger rooms to judge their real sense of space.
 - View looking from inside through windows and open doors to the outside.
 - Door fully closed, partly open, and fully open.
 - Walk-through tests entering and leaving the furnished house.
+- Tests walking over curbs, steps, stairs, grass, and thresholds.
+- Tests colliding with walls, furniture, fences, and movable props.
 - Views with normal gameplay lighting, not only special editor lighting.
 
 ## Test outputs
 
 Each test build should produce:
 
-- A set of labeled preview images.
+- A set of labeled preview images, especially first-person eye-height views.
 - A plain-language report with PASS, WARNING, or FAIL results.
-- Counts and measurements for major graphics costs.
+- Counts and measurements for major graphics and physics costs.
 - A list of missing, invalid, unusually large, or suspicious assets.
-- A list of door, collision, scale, and world-layout issues.
+- A list of scale, collision, physics, door, and world-layout issues.
 - A list of issues to fix before the next build.
 
 ## Development order
 
 1. Inspect the existing neighborhood assets and current preview workflow without deleting or replacing them.
-2. Establish the small three-house test area and full-world quality requirements.
-3. Build one complete, full-size furnished house with a real interactive front door and a seamless street-to-interior connection.
-4. Test room proportions, furniture clearance, door movement, collision, and indoor/outdoor sightlines.
-5. Build two additional distinct houses and the surrounding street environment.
-6. Produce visual previews and basic asset statistics.
-7. Improve the environment based on those previews.
-8. Add more detailed Wii U-oriented checks as the actual game engine and build process become available.
-9. Only later connect the environment to the real Wii U game executable and WUHB packaging pipeline.
+2. Establish the small three-house test area and the first-person scale reference.
+3. Build the map, ground surfaces, street, house shells, and basic collision.
+4. Build one complete, full-size furnished house with a real interactive front door and a seamless street-to-interior connection.
+5. Test first-person scale, room proportions, furniture clearance, door movement, collision, and indoor/outdoor sightlines with the player body invisible.
+6. Add representative physics objects and simple interactions/items to prove the world interaction system.
+7. Build two additional distinct houses and finish the surrounding street environment.
+8. Produce visual previews and basic graphics/physics statistics.
+9. Improve the environment based on those previews.
+10. Add more detailed Wii U-oriented checks as the actual game engine and build process become available.
+11. Only later add the visible player body and connect the environment to the real Wii U game executable and WUHB packaging pipeline.
 
 ## Important limits
 
-This scope defines the intended design and tests; it does not mean the interactive game or doors have already been implemented. The actual door behavior and seamless traversal must be implemented in the game runtime, then tested there. Static renders can show appearance but cannot prove interaction works.
+This scope defines the intended design and tests; it does not mean the interactive game or physics have already been implemented. Door behavior, physics, collision, and seamless traversal must be implemented in the game runtime, then tested there. Static renders can show appearance but cannot prove interaction works.
 
 This test system is an early-warning and quality-control tool. It cannot perfectly reproduce Wii U hardware, Aroma behavior, or real console frame rate. Final validation on the actual Wii U is still required.
