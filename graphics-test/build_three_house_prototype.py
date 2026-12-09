@@ -20,7 +20,7 @@ def noise_mat(name, a, b, scale, rough=0.9):
     tex=n.new("ShaderNodeTexNoise"); tex.inputs["Scale"].default_value=scale; tex.inputs["Detail"].default_value=3
     ramp=n.new("ShaderNodeValToRGB"); ramp.color_ramp.elements[0].color=(*a,1); ramp.color_ramp.elements[1].color=(*b,1)
     l.new(tex.outputs["Fac"],ramp.inputs["Fac"]); l.new(ramp.outputs["Color"],p.inputs["Base Color"])
-    bump=n.new("ShaderNodeBump"); bump.inputs["Strength"].default_value=.12; bump.inputs["Distance"].default_value=.018
+    bump=n.new("ShaderNodeBump"); bump.inputs["Strength"].default_value=.07; bump.inputs["Distance"].default_value=.009
     l.new(tex.outputs["Fac"],bump.inputs["Height"]); l.new(bump.outputs["Normal"],p.inputs["Normal"])
     return m
 
@@ -54,7 +54,7 @@ def roof_gable(cx,cy,z,w,d,rise,material):
     ridge=z+rise
     verts=[(cx-w/2,cy-d/2,z),(cx+w/2,cy-d/2,z),(cx,cy-d/2,ridge),
            (cx-w/2,cy+d/2,z),(cx+w/2,cy+d/2,z),(cx,cy+d/2,ridge)]
-    faces=[(0,2,5,4,1),(0,3,5,2),(1,4,5)]
+    faces=[(0,2,5,3),(2,1,4,5)]
     mesh=bpy.data.meshes.new("Gabled roof mesh"); mesh.from_pydata(verts,[],faces); mesh.materials.append(material)
     ob=bpy.data.objects.new("Pitched gable roof",mesh); bpy.context.collection.objects.link(ob)
     sol=ob.modifiers.new("Roof thickness","SOLIDIFY"); sol.thickness=.12
@@ -62,7 +62,7 @@ def roof_gable(cx,cy,z,w,d,rise,material):
 
 def window(x,y,z,w=1.0,h=1.15,front=True):
     # House fronts face toward negative Y.
-    cube("Recessed dark window", (x,y,z),(w,h*.0+.09,h),glass,.025)
+    cube("Recessed dark window", (x,y+.14,z),(w-.10,.045,h-.10),glass,.015)
     cube("Window left frame",(x-w/2-.045,y-.055,z),(.09,.13,h+.16),trim,.015)
     cube("Window right frame",(x+w/2+.045,y-.055,z),(.09,.13,h+.16),trim,.015)
     cube("Window top frame",(x,y-.055,z+h/2),(w+.18,.13,.09),trim,.015)
@@ -77,13 +77,36 @@ def house(cx,cy,kind):
     else: w,d,h=11.0,7.6,2.8
     z=.22
     wall=siding[kind]; door=door_mats[kind]
+    dx=cx+(1.1 if kind==1 else 0)
+    if kind==0: positions=[cx-3.15,cx+3.15]
+    elif kind==1: positions=[cx-2.65,cx+2.65]
+    else: positions=[cx-3.65,cx+3.65]
+    win_w=1.35 if kind!=2 else 1.5
+    win_h=1.35
     cube("Concrete foundation",(cx,cy,z/2),(w+.28,d+.28,z),concrete,.05)
-    cube("House exterior walls",(cx,cy,z+h/2),(w,d,h),wall,.045)
-    # Gable roof and visible overhangs.
-    roof_gable(cx,cy,z+h,w+.8,d+.65,2.05 if kind!=1 else 2.35,roof)
-    # Front gable face.
-    bpy.ops.mesh.primitive_cube_add(size=1,location=(cx,cy-d/2-.006,z+h+.60))
-    g=bpy.context.object; g.name="Front triangular gable infill"; g.dimensions=(w-.08,.035,1.2); bpy.ops.object.transform_apply(location=False,rotation=False,scale=True); g.data.materials.append(wall)
+    # Cut real door and window openings through the front wall so trim and glass do not sit on top of solid siding.
+    wall_obj=cube("House exterior walls",(cx,cy,z+h/2),(w,d,h),wall,0)
+    front_y=cy-d/2
+    openings=[(dx,z+1.0,1.08,2.02)]
+    openings += [(wx,z+1.85,win_w+.12,win_h+.12) for wx in positions]
+    if kind==1: openings.append((cx-1.1,z+2.15,.90,1.67))
+    for ox,oz,ow,oh in openings:
+        cutter=cube("Temporary wall opening cutter",(ox,front_y+.12,oz),(ow,.42,oh),None)
+        mod=wall_obj.modifiers.new("Architectural wall opening","BOOLEAN")
+        mod.operation="DIFFERENCE"; mod.solver="EXACT"; mod.object=cutter
+        bpy.context.view_layer.objects.active=wall_obj
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+        bpy.data.objects.remove(cutter,do_unlink=True)
+    bevel=wall_obj.modifiers.new("Soft wall edges","BEVEL"); bevel.width=.035; bevel.segments=2
+    wall_obj.modifiers.new("Weighted wall normals","WEIGHTED_NORMAL")
+    # Gable roof: two clean sloping planes with overhangs.
+    roof_rise=2.05 if kind!=1 else 2.35
+    roof_gable(cx,cy,z+h,w+.8,d+.65,roof_rise,roof)
+    # Proper triangular gable infill at both ends, rather than a rectangular block poking through the roof.
+    for gy in [cy-d/2-.012,cy+d/2+.012]:
+        verts=[(cx-w/2,gy,z+h),(cx+w/2,gy,z+h),(cx,gy,z+h+roof_rise-.04)]
+        mesh=bpy.data.meshes.new("Triangular gable infill mesh"); mesh.from_pydata(verts,[],[(0,1,2)]); mesh.materials.append(wall)
+        g=bpy.data.objects.new("Triangular gable infill",mesh); bpy.context.collection.objects.link(g)
     # Fascia boards and porch.
     cube("Front fascia",(cx,cy-d/2-.12,z+h+.05),(w+.65,.16,.20),trim,.025)
     porchw=3.0 if kind!=2 else 4.0
@@ -92,20 +115,16 @@ def house(cx,cy,kind):
     for px in [cx-porchw/2+.15,cx+porchw/2-.15]:
         cube("Porch support post",(px,cy-d/2-2.0,z+h+.48),(.16,.16,1.0),trim,.025)
     # Entry door with casing, step, knob.
-    dx=cx+(1.1 if kind==1 else 0)
-    cube("Front door",(dx,cy-d/2-.075,z+.98),(.98,.13,1.95),door,.035)
-    cube("Door casing",(dx-.55,cy-d/2-.13,z+1.0),(.12,.15,2.08),trim,.02)
-    cube("Door casing",(dx+.55,cy-d/2-.13,z+1.0),(.12,.15,2.08),trim,.02)
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=12,ring_count=8,radius=.055,location=(dx+.32,cy-d/2-.17,z+.95))
+    cube("Front door",(dx,front_y+.025,z+.98),(.98,.055,1.92),door,.025)
+    cube("Door casing",(dx-.55,front_y-.045,z+1.0),(.12,.10,2.08),trim,.02)
+    cube("Door casing",(dx+.55,front_y-.045,z+1.0),(.12,.10,2.08),trim,.02)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=12,ring_count=8,radius=.055,location=(dx+.32,front_y-.075,z+.95))
     bpy.context.object.name="Door handle"; bpy.context.object.data.materials.append(metal)
     cube("Front step",(dx,cy-d/2-.42,.13),(1.25,.62,.26),concrete,.04)
     # Front windows vary per design.
-    if kind==0: positions=[cx-3.15,cx+3.15]
-    elif kind==1: positions=[cx-2.65,cx+2.65]
-    else: positions=[cx-3.65,cx+3.65]
-    for wx in positions: window(wx,cy-d/2-.075,z+1.85,1.35 if kind!=2 else 1.5,1.35)
+    for wx in positions: window(wx,front_y,z+1.85,win_w,win_h)
     if kind==1:
-        window(cx-1.1,cy-d/2-.08,z+2.15,.78,1.55)
+        window(cx-1.1,front_y,z+2.15,.78,1.55)
     # Side windows and garage/side extension distinguish house 3.
     if kind==2:
         cube("Attached single garage",(cx+w/2+1.35,cy+.65,z+1.35),(2.7,4.8,2.7),wall,.05)
