@@ -107,13 +107,41 @@ def house(cx,cy,kind):
         verts=[(cx-w/2,gy,z+h),(cx+w/2,gy,z+h),(cx,gy,z+h+roof_rise-.04)]
         mesh=bpy.data.meshes.new("Triangular gable infill mesh"); mesh.from_pydata(verts,[],[(0,1,2)]); mesh.materials.append(wall)
         g=bpy.data.objects.new("Triangular gable infill",mesh); bpy.context.collection.objects.link(g)
-    # Fascia boards and porch.
+    # Clean wall-mounted entry awning: no ground-reaching porch posts.
     cube("Front fascia",(cx,cy-d/2-.12,z+h+.05),(w+.65,.16,.20),trim,.025)
-    porchw=[2.45,2.8,3.5][kind]
-    cube("Front porch slab",(cx,cy-d/2-1.15,.20),(porchw,2.2,.22),concrete,.04)
-    cube("Front porch roof",(cx,cy-d/2-.92,z+h+.78),(porchw+.22,1.85,.13),roof,.025)
-    for px in [cx-porchw/2+.12,cx+porchw/2-.12]:
-        cube("Porch support post",(px,cy-d/2-1.62,z+h+.36),(.105,.105,.72),trim,.012)
+    # A compact sloped canopy sits directly over the doorway and is fixed to the wall.
+    awning_w=1.95
+    awning_back_y=front_y-.02
+    awning_front_y=front_y-.92
+    awning_back_z=z+2.38
+    awning_front_z=z+2.22
+    verts=[(dx-awning_w/2,awning_back_y,awning_back_z),
+           (dx+awning_w/2,awning_back_y,awning_back_z),
+           (dx+awning_w/2,awning_front_y,awning_front_z),
+           (dx-awning_w/2,awning_front_y,awning_front_z)]
+    mesh=bpy.data.meshes.new("Entry awning sloped canopy mesh")
+    mesh.from_pydata(verts,[],[(0,1,2,3)]); mesh.materials.append(roof)
+    canopy=bpy.data.objects.new("Sloped wall-mounted entry awning",mesh)
+    bpy.context.collection.objects.link(canopy)
+    solid=canopy.modifiers.new("Awning roof thickness","SOLIDIFY"); solid.thickness=.10
+    bevel=canopy.modifiers.new("Awning softened edges","BEVEL"); bevel.width=.025; bevel.segments=2
+    # Finished front fascia makes the thin canopy read as a real roof edge.
+    cube("Awning front fascia",(dx,awning_front_y-.015,awning_front_z-.015),(awning_w+.08,.10,.16),trim,.018)
+    # Two short diagonal brackets transfer the canopy load back into the wall.
+    def awning_bracket(x):
+        a=Vector((x,front_y-.055,z+2.05))
+        b=Vector((x,awning_front_y+.10,awning_front_z-.10))
+        delta=b-a
+        bpy.ops.mesh.primitive_cube_add(size=1,location=(a+b)/2)
+        brace=bpy.context.object; brace.name="Angled entry awning wall bracket"
+        brace.dimensions=(.075,.075,delta.length)
+        brace.rotation_euler=delta.to_track_quat("Z","Y").to_euler()
+        bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
+        brace.data.materials.append(darktrim)
+        mod=brace.modifiers.new("Bracket softened edges","BEVEL"); mod.width=.018; mod.segments=2
+        brace.modifiers.new("Bracket weighted normals","WEIGHTED_NORMAL")
+    awning_bracket(dx-awning_w*.38)
+    awning_bracket(dx+awning_w*.38)
     # Entry door with casing, step, knob.
     cube("Front door",(dx,front_y+.025,z+.98),(.98,.055,1.92),door,.025)
     cube("Door casing",(dx-.55,front_y-.045,z+1.0),(.12,.10,2.08),trim,.02)
