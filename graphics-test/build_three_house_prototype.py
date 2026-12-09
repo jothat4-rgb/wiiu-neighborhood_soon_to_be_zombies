@@ -1,0 +1,209 @@
+import bpy, math, os, random
+from mathutils import Vector
+
+# Independent three-house neighborhood prototype. No original meshes are imported.
+random.seed(23)
+OUT = "three-house-prototype"
+os.makedirs(OUT, exist_ok=True)
+bpy.ops.wm.read_factory_settings(use_empty=True)
+
+def mat(name, color, rough=0.85, metallic=0.0):
+    m=bpy.data.materials.new(name); m.diffuse_color=(*color,1); m.use_nodes=True
+    p=m.node_tree.nodes.get("Principled BSDF")
+    p.inputs["Base Color"].default_value=(*color,1)
+    p.inputs["Roughness"].default_value=rough
+    p.inputs["Metallic"].default_value=metallic
+    return m
+
+def noise_mat(name, a, b, scale, rough=0.9):
+    m=mat(name,a,rough); n=m.node_tree.nodes; l=m.node_tree.links; p=n.get("Principled BSDF")
+    tex=n.new("ShaderNodeTexNoise"); tex.inputs["Scale"].default_value=scale; tex.inputs["Detail"].default_value=3
+    ramp=n.new("ShaderNodeValToRGB"); ramp.color_ramp.elements[0].color=(*a,1); ramp.color_ramp.elements[1].color=(*b,1)
+    l.new(tex.outputs["Fac"],ramp.inputs["Fac"]); l.new(ramp.outputs["Color"],p.inputs["Base Color"])
+    bump=n.new("ShaderNodeBump"); bump.inputs["Strength"].default_value=.12; bump.inputs["Distance"].default_value=.018
+    l.new(tex.outputs["Fac"],bump.inputs["Height"]); l.new(bump.outputs["Normal"],p.inputs["Normal"])
+    return m
+
+siding=[noise_mat("Warm off-white painted siding",(.38,.36,.31),(.58,.55,.48),34),
+        noise_mat("Weathered sage siding",(.12,.19,.15),(.25,.32,.24),38),
+        noise_mat("Muted blue-gray siding",(.16,.20,.23),(.29,.34,.36),36)]
+trim=mat("Cream painted trim",(.78,.73,.63)); darktrim=mat("Dark window frames",(.10,.12,.12))
+roof= noise_mat("Dark weathered asphalt shingles",(.045,.052,.055),(.12,.13,.13),65)
+brick=noise_mat("Muted red-brown brick",(.20,.105,.07),(.34,.19,.12),24)
+concrete=noise_mat("Concrete sidewalks",(.30,.30,.28),(.43,.42,.39),22)
+asphalt=noise_mat("Road asphalt",(.035,.041,.044),(.095,.10,.10),48)
+grass=noise_mat("Natural lawn",(.055,.10,.038),(.16,.20,.075),9)
+soil=noise_mat("Garden soil",(.09,.065,.04),(.19,.13,.075),14)
+wood=mat("Fence cedar",(.25,.16,.09)); bark=mat("Tree bark",(.12,.075,.04))
+leaves=[mat("Foliage deep green",(.035,.085,.035)),mat("Foliage natural green",(.07,.15,.055)),mat("Foliage sunlit green",(.13,.20,.075))]
+glass=mat("Window glass",(.075,.13,.16),.22,.15)
+metal=mat("Dark metal",(.075,.085,.085),.55,.55)
+door_mats=[mat("Front door muted red",(.27,.095,.065)),mat("Front door dark green",(.08,.16,.12)),mat("Front door blue",(.075,.12,.17))]
+
+def cube(name, loc, scale, material, bevel=0):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
+    o=bpy.context.object; o.name=name; o.dimensions=scale; bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
+    if material:o.data.materials.append(material)
+    if bevel:
+        mod=o.modifiers.new("Small softened edges","BEVEL"); mod.width=bevel; mod.segments=2
+        o.modifiers.new("Weighted corner normals","WEIGHTED_NORMAL")
+    return o
+
+def roof_gable(cx,cy,z,w,d,rise,material):
+    # Two sloped roof planes meet along the ridge; front and rear gable ends remain visible.
+    ridge=z+rise
+    verts=[(cx-w/2,cy-d/2,z),(cx+w/2,cy-d/2,z),(cx,cy-d/2,ridge),
+           (cx-w/2,cy+d/2,z),(cx+w/2,cy+d/2,z),(cx,cy+d/2,ridge)]
+    faces=[(0,2,5,4,1),(0,3,5,2),(1,4,5)]
+    mesh=bpy.data.meshes.new("Gabled roof mesh"); mesh.from_pydata(verts,[],faces); mesh.materials.append(material)
+    ob=bpy.data.objects.new("Pitched gable roof",mesh); bpy.context.collection.objects.link(ob)
+    sol=ob.modifiers.new("Roof thickness","SOLIDIFY"); sol.thickness=.12
+    return ob
+
+def window(x,y,z,w=1.0,h=1.15,front=True):
+    # House fronts face toward negative Y.
+    cube("Recessed dark window", (x,y,z),(w,h*.0+.09,h),glass,.025)
+    cube("Window left frame",(x-w/2-.045,y-.055,z),(.09,.13,h+.16),trim,.015)
+    cube("Window right frame",(x+w/2+.045,y-.055,z),(.09,.13,h+.16),trim,.015)
+    cube("Window top frame",(x,y-.055,z+h/2),(w+.18,.13,.09),trim,.015)
+    cube("Window sill",(x,y-.10,z-h/2),(w+.24,.22,.11),trim,.02)
+    cube("Window center mullion",(x,y-.12,z),(.045,.07,h),darktrim,.008)
+    cube("Window crossbar",(x,y-.12,z),(w,.07,.045),darktrim,.008)
+
+def house(cx,cy,kind):
+    # Distinct footprints and heights, all sized like ordinary single-storey homes.
+    if kind==0: w,d,h=10.0,8.0,3.0
+    elif kind==1: w,d,h=8.5,9.0,3.25
+    else: w,d,h=11.0,7.6,2.8
+    z=.22
+    wall=siding[kind]; door=door_mats[kind]
+    cube("Concrete foundation",(cx,cy,z/2),(w+.28,d+.28,z),concrete,.05)
+    cube("House exterior walls",(cx,cy,z+h/2),(w,d,h),wall,.045)
+    # Gable roof and visible overhangs.
+    roof_gable(cx,cy,z+h,w+.8,d+.65,2.05 if kind!=1 else 2.35,roof)
+    # Front gable face.
+    bpy.ops.mesh.primitive_cube_add(size=1,location=(cx,cy-d/2-.006,z+h+.60))
+    g=bpy.context.object; g.name="Front triangular gable infill"; g.dimensions=(w-.08,.035,1.2); bpy.ops.object.transform_apply(location=False,rotation=False,scale=True); g.data.materials.append(wall)
+    # Fascia boards and porch.
+    cube("Front fascia",(cx,cy-d/2-.12,z+h+.05),(w+.65,.16,.20),trim,.025)
+    porchw=3.0 if kind!=2 else 4.0
+    cube("Front porch slab",(cx,cy-d/2-1.15,.20),(porchw,2.2,.22),concrete,.04)
+    cube("Front porch roof",(cx,cy-d/2-1.12,z+h+1.05),(porchw+.35,2.45,.18),roof,.035)
+    for px in [cx-porchw/2+.15,cx+porchw/2-.15]:
+        cube("Porch support post",(px,cy-d/2-2.0,z+h+.48),(.16,.16,1.0),trim,.025)
+    # Entry door with casing, step, knob.
+    dx=cx+(1.1 if kind==1 else 0)
+    cube("Front door",(dx,cy-d/2-.075,z+.98),(.98,.13,1.95),door,.035)
+    cube("Door casing",(dx-.55,cy-d/2-.13,z+1.0),(.12,.15,2.08),trim,.02)
+    cube("Door casing",(dx+.55,cy-d/2-.13,z+1.0),(.12,.15,2.08),trim,.02)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=12,ring_count=8,radius=.055,location=(dx+.32,cy-d/2-.17,z+.95))
+    bpy.context.object.name="Door handle"; bpy.context.object.data.materials.append(metal)
+    cube("Front step",(dx,cy-d/2-.42,.13),(1.25,.62,.26),concrete,.04)
+    # Front windows vary per design.
+    if kind==0: positions=[cx-3.15,cx+3.15]
+    elif kind==1: positions=[cx-2.65,cx+2.65]
+    else: positions=[cx-3.65,cx+3.65]
+    for wx in positions: window(wx,cy-d/2-.075,z+1.85,1.35 if kind!=2 else 1.5,1.35)
+    if kind==1:
+        window(cx-1.1,cy-d/2-.08,z+2.15,.78,1.55)
+    # Side windows and garage/side extension distinguish house 3.
+    if kind==2:
+        cube("Attached single garage",(cx+w/2+1.35,cy+.65,z+1.35),(2.7,4.8,2.7),wall,.05)
+        cube("Garage door",(cx+w/2+1.35,cy-1.78,z+1.18),(2.35,.12,2.15),trim,.025)
+        for i in range(5):
+            cube("Garage door horizontal panel",(cx+w/2+1.35,cy-1.86,z+.42+i*.34),(2.2,.035,.035),darktrim,.005)
+    # Small roof vent/chimney.
+    if kind!=1:
+        cube("Chimney",(cx-w*.28,cy+.7,z+h+1.5),(.65,.7,1.35),brick,.035)
+        cube("Chimney cap",(cx-w*.28,cy+.7,z+h+2.2),(.78,.82,.12),concrete,.02)
+    # Walkway from porch to sidewalk.
+    cube("Front garden path",(cx,cy-d/2-4.4,.10),(1.25,4.5,.16),concrete,.025)
+    # Foundation planting beds and shrubs.
+    for side in [-1,1]:
+        cube("Mulch planting bed",(cx+side*(w*.34),cy-d/2-.30,.07),(1.55,.85,.10),soil,.025)
+        for j in range(3):
+            x=cx+side*(w*.34)+(j-1)*.48
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2,radius=.38,location=(x,cy-d/2-.48,.48))
+            sh=bpy.context.object; sh.name="Foundation shrub"; sh.scale=(1,.75,.72); sh.data.materials.append(leaves[(j+kind)%3])
+
+def tree(x,y,s=1):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=10,radius=.17*s,depth=2.4*s,location=(x,y,1.2*s))
+    t=bpy.context.object;t.name="Tree trunk";t.data.materials.append(bark)
+    for dx,dy,dz,sz in [(0,0,3.0,1.35),(-.48,.1,2.8,.95),(.45,-.12,3.15,1.0)]:
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2,radius=sz*s,location=(x+dx*s,y+dy*s,dz*s))
+        o=bpy.context.object;o.name="Irregular tree crown";o.scale=(1,.88,1.18);o.data.materials.append(random.choice(leaves))
+
+# Ground plane and road cross-section.
+cube("Terrain base",(0,0,-.28),(66,54,.55),grass)
+cube("Residential asphalt road",(0,-15,.015),(66,10,.12),asphalt)
+cube("Left sidewalk",(0,-9.35,.09),(66,1.25,.18),concrete,.035)
+cube("Right sidewalk",(0,-20.65,.09),(66,1.25,.18),concrete,.035)
+cube("Left curb",(0,-8.68,.13),(66,.18,.28),concrete,.035)
+cube("Right curb",(0,-21.32,.13),(66,.18,.28),concrete,.035)
+# Dashed centerline.
+for x in range(-30,32,7): cube("Faded road center marking",(x,-15,.083),(3.2,.12,.012),mat("Road marking",(.55,.52,.43)),.005)
+
+# Three houses with staggered placement and individual yard areas.
+house(-19,0,0)
+house(0,1.0,1)
+house(19,0,2)
+# Driveways from each property to the street-side sidewalk.
+for x,w in [(-19,3.2),(0,3.0),(19,4.0)]:
+    cube("Concrete driveway",(x,-6.2,.105),(w,5.0,.17),concrete,.025)
+# Front lawns are separate slightly varied plots.
+for x,w in [(-19,18),(0,16),(19,20)]:
+    cube("Front lawn",(x,-3.0,.005),(w,6.8,.10),grass)
+# Low wood fences along outer property edges, with gates near driveways.
+for x0,x1 in [(-28,-23),(-15,-7),(5,14),(24,28)]:
+    for x in [x0+i*.65 for i in range(int((x1-x0)/.65)+1)]:
+        cube("Fence picket",(x,3.7,.72),(.12,.16,1.35),wood,.025)
+    cube("Fence top rail",((x0+x1)/2,3.7,1.25),(x1-x0,.16,.12),wood,.025)
+    cube("Fence lower rail",((x0+x1)/2,3.7,.55),(x1-x0,.14,.10),wood,.02)
+# Trees, smaller ornamental plants, and garden accents.
+for x,y,s in [(-27,-1,1.05),(-11,1,.75),(-5,2,.82),(9,1,.78),(26,-1,1.1),(-28,8,.9),(28,8,.95)]:
+    tree(x,y,s)
+# Mailboxes with posts and simple boxes.
+for x in [-25,-6,13]:
+    bpy.ops.mesh.primitive_cylinder_add(vertices=10,radius=.075,depth=1.2,location=(x,-7.1,.7))
+    bpy.context.object.name="Mailbox post";bpy.context.object.data.materials.append(wood)
+    cube("Rural style mailbox",(x,-7.1,1.28),(.75,.38,.42),metal,.12)
+# Streetlights along curb.
+for x in [-29,-1,28]:
+    bpy.ops.mesh.primitive_cylinder_add(vertices=12,radius=.09,depth=5.2,location=(x,-8.25,2.7))
+    bpy.context.object.name="Streetlight pole";bpy.context.object.data.materials.append(metal)
+    cube("Streetlight arm",(x,-8.75,5.15),(.12,1.0,.12),metal,.035)
+    cube("Streetlight fixture",(x,-9.15,5.08),(.42,.48,.18),trim,.06)
+# Small scattered stones/plant clumps at garden edges.
+for x in range(-29,30,2):
+    if x not in range(-22,-15) and x not in range(-3,4) and x not in range(16,23):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1,radius=.22,location=(x,1.5+random.uniform(-.5,.5),.18))
+        o=bpy.context.object;o.name="Low garden plant";o.scale=(1.4,.8,.65);o.data.materials.append(random.choice(leaves))
+
+# Lighting and render setup.
+scene=bpy.context.scene; scene.render.engine="BLENDER_EEVEE"
+scene.eevee.taa_render_samples=64
+if hasattr(scene.eevee,"use_gtao"):
+    scene.eevee.use_gtao=True;scene.eevee.gtao_distance=3.0;scene.eevee.gtao_factor=1.25
+scene.render.resolution_x=1500;scene.render.resolution_y=950;scene.render.resolution_percentage=100
+scene.render.image_settings.file_format="PNG"
+scene.view_settings.view_transform="Standard";scene.view_settings.look="Medium High Contrast"
+world=bpy.data.worlds.new("Overcast late afternoon");world.use_nodes=True
+world.node_tree.nodes["Background"].inputs["Color"].default_value=(.28,.34,.40,1)
+world.node_tree.nodes["Background"].inputs["Strength"].default_value=.62;scene.world=world
+bpy.ops.object.light_add(type="SUN",location=(0,-25,35));sun=bpy.context.object
+sun.data.energy=1.8;sun.data.angle=math.radians(12);sun.rotation_euler=Vector((0,0,0)-sun.location).to_track_quat("-Z","Y").to_euler()
+
+def camera_render(name,loc,target,lens=45):
+    bpy.ops.object.camera_add(location=loc);cam=bpy.context.object
+    cam.rotation_euler=(Vector(target)-cam.location).to_track_quat("-Z","Y").to_euler()
+    cam.data.lens=lens;cam.data.clip_end=180;scene.camera=cam
+    scene.render.filepath=os.path.join(OUT,name+".png");bpy.ops.render.render(write_still=True)
+    bpy.data.objects.remove(cam,do_unlink=True)
+
+camera_render("01_three_house_overview",(0,-48,34),(0,-5,1),42)
+camera_render("02_street_level_left_house",(-27,-12,2.1),(-19,-1,2.0),48)
+camera_render("03_street_level_center_house",(-10,-12,2.0),(0,-1,2.0),48)
+camera_render("04_street_level_right_house",(10,-12,2.0),(19,-1,2.0),48)
+camera_render("05_sidewalk_and_house_detail",(4,-10,2.0),(0,-1,1.6),55)
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT,"three_house_neighborhood_prototype.blend"))
+print("SUCCESS: independent three-house prototype rendered.")
