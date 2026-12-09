@@ -122,7 +122,7 @@ def house(cx,cy,kind):
     bpy.context.object.name="Door handle"; bpy.context.object.data.materials.append(metal)
     cube("Front step",(dx,cy-d/2-.42,.13),(1.25,.62,.26),concrete,.04)
     # Subtle horizontal lap-siding courses catch light without noisy, blotchy walls.
-    for course in range(1,Math.floor(h/.28)):
+    for course in range(1,math.floor(h/.28)):
         cube("Fine horizontal siding seam",(cx,front_y-.012,z+course*.28),(w-.10,.018,.012),trim if False else darktrim,.002)
     # Front windows vary per design.
     for wx in positions: window(wx,front_y,z+1.85,win_w,win_h)
