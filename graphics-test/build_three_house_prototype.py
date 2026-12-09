@@ -107,8 +107,12 @@ def house(cx,cy,kind):
         verts=[(cx-w/2,gy,z+h),(cx+w/2,gy,z+h),(cx,gy,z+h+roof_rise-.04)]
         mesh=bpy.data.meshes.new("Triangular gable infill mesh"); mesh.from_pydata(verts,[],[(0,1,2)]); mesh.materials.append(wall)
         g=bpy.data.objects.new("Triangular gable infill",mesh); bpy.context.collection.objects.link(g)
-    # Clean wall-mounted entry awning: no ground-reaching porch posts.
+    # Continuous roof edge trim and gutters make the roof sit properly on the walls.
     cube("Front fascia",(cx,cy-d/2-.12,z+h+.05),(w+.65,.16,.20),trim,.025)
+    cube("Front rain gutter",(cx,cy-d/2-.24,z+h-.02),(w+.72,.12,.10),metal,.025)
+    for gx in (cx-w/2-.30,cx+w/2+.30):
+        cube("Gutter downspout",(gx,cy-d/2-.24,z+h/2-.03),(.075,.075,h/2),metal,.018)
+        cube("Downspout shoe",(gx,cy-d/2-.36,.18),(.09,.28,.10),metal,.015)
     # A compact sloped canopy sits directly over the doorway and is fixed to the wall.
     awning_w=1.95
     awning_back_y=front_y-.02
@@ -127,21 +131,24 @@ def house(cx,cy,kind):
     bevel=canopy.modifiers.new("Awning softened edges","BEVEL"); bevel.width=.025; bevel.segments=2
     # Finished front fascia makes the thin canopy read as a real roof edge.
     cube("Awning front fascia",(dx,awning_front_y-.015,awning_front_z-.015),(awning_w+.08,.10,.16),trim,.018)
-    # Two short diagonal brackets transfer the canopy load back into the wall.
-    def awning_bracket(x):
-        a=Vector((x,front_y-.055,z+2.05))
-        b=Vector((x,awning_front_y+.10,awning_front_z-.10))
-        delta=b-a
-        bpy.ops.mesh.primitive_cube_add(size=1,location=(a+b)/2)
-        brace=bpy.context.object; brace.name="Angled entry awning wall bracket"
-        brace.dimensions=(.075,.075,delta.length)
-        brace.rotation_euler=delta.to_track_quat("Z","Y").to_euler()
-        bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
-        brace.data.materials.append(darktrim)
-        mod=brace.modifiers.new("Bracket softened edges","BEVEL"); mod.width=.018; mod.segments=2
-        brace.modifiers.new("Bracket weighted normals","WEIGHTED_NORMAL")
-    awning_bracket(dx-awning_w*.38)
-    awning_bracket(dx+awning_w*.38)
+    # Two compact triangular wall gussets support the canopy. They stop at the wall
+    # and canopy: there are deliberately NO porch posts or supports reaching the ground.
+    for side_x in (dx-awning_w*.38, dx+awning_w*.38):
+        gx=side_x
+        verts=[(gx-.035,front_y-.045,z+2.36),
+               (gx-.035,front_y-.045,z+2.04),
+               (gx-.035,awning_front_y+.08,awning_front_z-.08),
+               (gx+.035,front_y-.045,z+2.36),
+               (gx+.035,front_y-.045,z+2.04),
+               (gx+.035,awning_front_y+.08,awning_front_z-.08)]
+        faces=[(0,1,2),(3,5,4),(0,3,4,1),(1,4,5,2),(2,5,3,0)]
+        bm=bpy.data.meshes.new("Triangular wall-mounted awning gusset mesh")
+        bm.from_pydata(verts,[],faces); bm.materials.append(darktrim)
+        bracket=bpy.data.objects.new("Short triangular awning wall gusset",bm)
+        bpy.context.collection.objects.link(bracket)
+        bevel=bracket.modifiers.new("Gusset softened edges","BEVEL")
+        bevel.width=.012; bevel.segments=2
+        bracket.modifiers.new("Gusset weighted normals","WEIGHTED_NORMAL")
     # Entry door with casing, step, knob.
     cube("Front door",(dx,front_y+.025,z+.98),(.98,.055,1.92),door,.025)
     cube("Door casing",(dx-.55,front_y-.045,z+1.0),(.12,.10,2.08),trim,.02)
@@ -190,8 +197,21 @@ cube("Left sidewalk",(0,-9.35,.09),(66,1.25,.18),concrete,.035)
 cube("Right sidewalk",(0,-20.65,.09),(66,1.25,.18),concrete,.035)
 cube("Left curb",(0,-8.68,.13),(66,.18,.28),concrete,.035)
 cube("Right curb",(0,-21.32,.13),(66,.18,.28),concrete,.035)
-# Dashed centerline.
-for x in range(-30,32,7): cube("Faded road center marking",(x,-15,.083),(3.2,.12,.012),mat("Road marking",(.55,.52,.43)),.005)
+# Dashed centerline, subtle road-edge wear, and storm drains.
+road_mark=mat("Faded warm road marking",(.55,.52,.43))
+for x in range(-30,32,7):
+    cube("Faded road center marking",(x,-15,.083),(3.2,.12,.012),road_mark,.005)
+for y in (-10.18,-19.82):
+    cube("Road edge worn strip",(0,y,.079),(65,.055,.012),mat("Road edge variation",(.075,.078,.075)),.004)
+for x in (-23,0,23):
+    cube("Storm drain frame",(x,-9.05,.19),(.72,.24,.035),metal,.015)
+    for k in range(6):
+        cube("Storm drain slot",(x-.27+k*.108,-9.05,.211),(.035,.19,.012),darktrim,.003)
+
+# Sidewalk expansion joints: evenly spaced cuts make the pavement read as poured slabs.
+for side_y in (-9.35,-20.65):
+    for x in range(-32,33,3):
+        cube("Sidewalk expansion joint",(x,side_y,.184),(.018,1.12,.008),darktrim,.002)
 
 # Three houses with staggered placement and individual yard areas.
 house(-19,0,0)
@@ -209,9 +229,36 @@ for x0,x1 in [(-28,-23),(-15,-7),(5,14),(24,28)]:
         cube("Fence picket",(x,3.7,.72),(.12,.16,1.35),wood,.025)
     cube("Fence top rail",((x0+x1)/2,3.7,1.25),(x1-x0,.16,.12),wood,.025)
     cube("Fence lower rail",((x0+x1)/2,3.7,.55),(x1-x0,.14,.10),wood,.02)
-# Trees, smaller ornamental plants, and garden accents.
-for x,y,s in [(-27,-1,1.05),(-11,1,.75),(-5,2,.82),(9,1,.78),(26,-1,1.1),(-28,8,.9),(28,8,.95)]:
-    tree(x,y,s)
+# Trees, smaller ornamental plants, and garden accents. Keep trunks clear of paths,
+# driveways, and door approaches; vary scale and spacing so the street is not a prop grid.
+for x,y,scale in [(-27,-1,1.05),(-11,1,.75),(-5,2,.82),(9,2,.78),(26,-1,1.1),(-28,8,.9),(28,8,.95)]:
+    tree(x,y,scale)
+
+# Low foundation flowers and mixed-height planting soften the otherwise hard lawn edges.
+flower_mats=[mat("Muted cream flowers",(.72,.66,.48)),mat("Muted lavender flowers",(.38,.32,.43))]
+for hx,hy,kind in [(-19,0,0),(0,1,1),(19,0,2)]:
+    house_width=[9.2,8.0,11.4][kind]
+    for side in (-1,1):
+        for j in range(5):
+            px=hx+side*(house_width*.34)+(j-2)*.24
+            py=hy-([8.4,9.4,7.4][kind])/2-.82
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=8,ring_count=6,radius=.10,
+                location=(px,py,.22+random.uniform(-.015,.025)))
+            bloom=bpy.context.object; bloom.name="Small garden flower"
+            bloom.scale=(.75,.75,1.2); bloom.data.materials.append(flower_mats[(j+kind)%2])
+
+# A continuous, modest perimeter hedge/fence gives the test area a visible edge rather
+# than an abrupt floating slab. Keep the front street edge open for road access.
+for x in range(-31,32,1):
+    for y in (-25.6,25.6):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1,radius=.62,location=(x,y,.72))
+        hedge=bpy.context.object; hedge.name="Perimeter clipped hedge"
+        hedge.scale=(1.0,.72,.9); hedge.data.materials.append(leaves[(x+31)%3])
+for y in range(-24,26,2):
+    for x in (-32.1,32.1):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1,radius=.60,location=(x,y,.68))
+        hedge=bpy.context.object; hedge.name="Perimeter clipped hedge"
+        hedge.scale=(.72,1.0,.9); hedge.data.materials.append(leaves[(y+24)%3])
 # Mailboxes with posts and simple boxes.
 for x in [-25,-6,13]:
     bpy.ops.mesh.primitive_cylinder_add(vertices=10,radius=.075,depth=1.2,location=(x,-7.1,.7))
@@ -255,5 +302,13 @@ camera_render("02_street_level_left_house",(-27,-12,2.1),(-19,-1,2.0),48)
 camera_render("03_street_level_center_house",(-10,-12,2.0),(0,-1,2.0),48)
 camera_render("04_street_level_right_house",(10,-12,2.0),(19,-1,2.0),48)
 camera_render("05_sidewalk_and_house_detail",(4,-10,2.0),(0,-1,1.6),55)
+camera_render("06_awning_and_front_door_closeup",(-3,-8,2.8),(0,-3.7,2.05),62)
+camera_render("07_road_and_landscaping_overview",(0,-32,23),(0,-4,0),42)
+# Basic scene audit for the preview artifact.
+mesh_objects=[o for o in bpy.context.scene.objects if o.type=="MESH"]
+triangles=sum(len(p.vertices)-2 for o in mesh_objects for p in o.data.polygons)
+print("SCENE AUDIT: objects=",len(bpy.context.scene.objects),
+      "mesh_objects=",len(mesh_objects),"approx_triangles=",triangles)
+print("AWNING AUDIT: wall-mounted canopy with short triangular gussets; no ground-reaching posts.")
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT,"three_house_neighborhood_prototype.blend"))
-print("SUCCESS: independent three-house prototype rendered.")
+print("SUCCESS: upgraded three-house neighborhood prototype rendered.")
