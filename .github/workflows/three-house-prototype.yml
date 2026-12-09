@@ -1,0 +1,36 @@
+name: Three House Neighborhood Prototype
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "graphics-test/build_three_house_prototype.py"
+      - ".github/workflows/three-house-prototype.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  render-prototype:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Get project files
+        uses: actions/checkout@v4
+
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender libegl1 libgl1 libgles2 libgbm1
+
+      - name: Build and render independent three-house prototype
+        run: |
+          blender --background --factory-startup --python graphics-test/build_three_house_prototype.py --python-exit-code 1
+
+      - name: Save prototype images and Blender scene
+        uses: actions/upload-artifact@v4
+        with:
+          name: three-house-neighborhood-prototype
+          path: three-house-prototype/
+          if-no-files-found: error
+          retention-days: 14
