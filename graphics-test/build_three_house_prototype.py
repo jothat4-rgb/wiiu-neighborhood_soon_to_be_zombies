@@ -20,14 +20,14 @@ def noise_mat(name, a, b, scale, rough=0.9):
     tex=n.new("ShaderNodeTexNoise"); tex.inputs["Scale"].default_value=scale; tex.inputs["Detail"].default_value=3
     ramp=n.new("ShaderNodeValToRGB"); ramp.color_ramp.elements[0].color=(*a,1); ramp.color_ramp.elements[1].color=(*b,1)
     l.new(tex.outputs["Fac"],ramp.inputs["Fac"]); l.new(ramp.outputs["Color"],p.inputs["Base Color"])
-    bump=n.new("ShaderNodeBump"); bump.inputs["Strength"].default_value=.07; bump.inputs["Distance"].default_value=.009
+    bump=n.new("ShaderNodeBump"); bump.inputs["Strength"].default_value=.025; bump.inputs["Distance"].default_value=.003
     l.new(tex.outputs["Fac"],bump.inputs["Height"]); l.new(bump.outputs["Normal"],p.inputs["Normal"])
     return m
 
-siding=[noise_mat("Warm off-white painted siding",(.38,.36,.31),(.58,.55,.48),34),
-        noise_mat("Weathered sage siding",(.12,.19,.15),(.25,.32,.24),38),
-        noise_mat("Muted blue-gray siding",(.16,.20,.23),(.29,.34,.36),36)]
-trim=mat("Cream painted trim",(.78,.73,.63)); darktrim=mat("Dark window frames",(.10,.12,.12))
+siding=[noise_mat("Warm off-white painted siding",(.43,.41,.37),(.52,.49,.44),12),
+        noise_mat("Weathered sage painted siding",(.17,.22,.17),(.23,.28,.21),13),
+        noise_mat("Muted blue-gray painted siding",(.19,.23,.26),(.26,.30,.32),13)]
+trim=mat("Warm white painted trim",(.68,.64,.56)); darktrim=mat("Slim dark window frames",(.075,.09,.095))
 roof= noise_mat("Dark weathered asphalt shingles",(.045,.052,.055),(.12,.13,.13),65)
 brick=noise_mat("Muted red-brown brick",(.20,.105,.07),(.34,.19,.12),24)
 concrete=noise_mat("Concrete sidewalks",(.30,.30,.28),(.43,.42,.39),22)
@@ -36,7 +36,7 @@ grass=noise_mat("Natural lawn",(.055,.10,.038),(.16,.20,.075),9)
 soil=noise_mat("Garden soil",(.09,.065,.04),(.19,.13,.075),14)
 wood=mat("Fence cedar",(.25,.16,.09)); bark=mat("Tree bark",(.12,.075,.04))
 leaves=[mat("Foliage deep green",(.035,.085,.035)),mat("Foliage natural green",(.07,.15,.055)),mat("Foliage sunlit green",(.13,.20,.075))]
-glass=mat("Window glass",(.075,.13,.16),.22,.15)
+glass=mat("Window glass",(.035,.075,.095),.12,.28)
 metal=mat("Dark metal",(.075,.085,.085),.55,.55)
 door_mats=[mat("Front door muted red",(.27,.095,.065)),mat("Front door dark green",(.08,.16,.12)),mat("Front door blue",(.075,.12,.17))]
 
@@ -63,18 +63,18 @@ def roof_gable(cx,cy,z,w,d,rise,material):
 def window(x,y,z,w=1.0,h=1.15,front=True):
     # House fronts face toward negative Y.
     cube("Recessed dark window", (x,y+.14,z),(w-.10,.045,h-.10),glass,.015)
-    cube("Window left frame",(x-w/2-.045,y-.055,z),(.09,.13,h+.16),trim,.015)
-    cube("Window right frame",(x+w/2+.045,y-.055,z),(.09,.13,h+.16),trim,.015)
-    cube("Window top frame",(x,y-.055,z+h/2),(w+.18,.13,.09),trim,.015)
-    cube("Window sill",(x,y-.10,z-h/2),(w+.24,.22,.11),trim,.02)
-    cube("Window center mullion",(x,y-.12,z),(.045,.07,h),darktrim,.008)
-    cube("Window crossbar",(x,y-.12,z),(w,.07,.045),darktrim,.008)
+    cube("Window left frame",(x-w/2-.025,y-.035,z),(.055,.075,h+.10),trim,.008)
+    cube("Window right frame",(x+w/2+.025,y-.035,z),(.055,.075,h+.10),trim,.008)
+    cube("Window top frame",(x,y-.035,z+h/2),(w+.10,.075,.055),trim,.008)
+    cube("Window sill",(x,y-.065,z-h/2),(w+.14,.12,.075),trim,.012)
+    cube("Window center mullion",(x,y-.075,z),(.025,.04,h),darktrim,.004)
+    cube("Window crossbar",(x,y-.075,z),(w,.04,.025),darktrim,.004)
 
 def house(cx,cy,kind):
     # Distinct footprints and heights, all sized like ordinary single-storey homes.
-    if kind==0: w,d,h=10.0,8.0,3.0
-    elif kind==1: w,d,h=8.5,9.0,3.25
-    else: w,d,h=11.0,7.6,2.8
+    if kind==0: w,d,h=9.2,8.4,2.85
+    elif kind==1: w,d,h=8.0,9.4,3.45
+    else: w,d,h=11.4,7.4,2.75
     z=.22
     wall=siding[kind]; door=door_mats[kind]
     dx=cx+(1.1 if kind==1 else 0)
@@ -100,7 +100,7 @@ def house(cx,cy,kind):
     bevel=wall_obj.modifiers.new("Soft wall edges","BEVEL"); bevel.width=.035; bevel.segments=2
     wall_obj.modifiers.new("Weighted wall normals","WEIGHTED_NORMAL")
     # Gable roof: two clean sloping planes with overhangs.
-    roof_rise=2.05 if kind!=1 else 2.35
+    roof_rise=[1.65,2.15,1.35][kind]
     roof_gable(cx,cy,z+h,w+.8,d+.65,roof_rise,roof)
     # Proper triangular gable infill at both ends, rather than a rectangular block poking through the roof.
     for gy in [cy-d/2-.012,cy+d/2+.012]:
@@ -109,11 +109,11 @@ def house(cx,cy,kind):
         g=bpy.data.objects.new("Triangular gable infill",mesh); bpy.context.collection.objects.link(g)
     # Fascia boards and porch.
     cube("Front fascia",(cx,cy-d/2-.12,z+h+.05),(w+.65,.16,.20),trim,.025)
-    porchw=3.0 if kind!=2 else 4.0
+    porchw=[2.45,2.8,3.5][kind]
     cube("Front porch slab",(cx,cy-d/2-1.15,.20),(porchw,2.2,.22),concrete,.04)
-    cube("Front porch roof",(cx,cy-d/2-1.12,z+h+1.05),(porchw+.35,2.45,.18),roof,.035)
-    for px in [cx-porchw/2+.15,cx+porchw/2-.15]:
-        cube("Porch support post",(px,cy-d/2-2.0,z+h+.48),(.16,.16,1.0),trim,.025)
+    cube("Front porch roof",(cx,cy-d/2-.92,z+h+.78),(porchw+.22,1.85,.13),roof,.025)
+    for px in [cx-porchw/2+.12,cx+porchw/2-.12]:
+        cube("Porch support post",(px,cy-d/2-1.62,z+h+.36),(.105,.105,.72),trim,.012)
     # Entry door with casing, step, knob.
     cube("Front door",(dx,front_y+.025,z+.98),(.98,.055,1.92),door,.025)
     cube("Door casing",(dx-.55,front_y-.045,z+1.0),(.12,.10,2.08),trim,.02)
@@ -121,6 +121,9 @@ def house(cx,cy,kind):
     bpy.ops.mesh.primitive_uv_sphere_add(segments=12,ring_count=8,radius=.055,location=(dx+.32,front_y-.075,z+.95))
     bpy.context.object.name="Door handle"; bpy.context.object.data.materials.append(metal)
     cube("Front step",(dx,cy-d/2-.42,.13),(1.25,.62,.26),concrete,.04)
+    # Subtle horizontal lap-siding courses catch light without noisy, blotchy walls.
+    for course in range(1,Math.floor(h/.28)):
+        cube("Fine horizontal siding seam",(cx,front_y-.012,z+course*.28),(w-.10,.018,.012),trim if False else darktrim,.002)
     # Front windows vary per design.
     for wx in positions: window(wx,front_y,z+1.85,win_w,win_h)
     if kind==1:
