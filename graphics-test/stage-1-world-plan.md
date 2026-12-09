@@ -41,3 +41,12 @@ The buildings should still be designed with believable real-world proportions so
 ## Important testing limit
 
 A Blender render is a visual inspection tool. It does not prove that the scene will run at a particular frame rate on Wii U. Later we will need to check asset sizes, simplify expensive details where needed, and eventually test on the actual console.
+
+
+## Ground and world boundary requirements
+
+- Build a continuous terrain/ground surface underneath the entire test area, not just separate road, sidewalk, house, and prop meshes. Roads, driveways, lawns, and buildings must sit on or meet this ground cleanly, with no visible holes or floating edges.
+- Shape the ground where useful with gentle height changes and believable transitions between asphalt, concrete, soil, and grass. Avoid making the whole area look like disconnected pieces laid over empty space.
+- Give the playable neighborhood a deliberate outer boundary so the camera does not look into an endless empty expanse. Use a lightweight, believable distant environment such as tree lines, wooded edges, low hills, or a combination that fits the location.
+- The boundary should blend into the scene naturally and hide the edge of the test map without looking like a tall artificial wall. Use distance, silhouettes, and restrained atmospheric depth where helpful.
+- Keep the terrain and distant scenery lightweight enough for the Wii U target. The goal is a convincing early-PS3-era game environment, not photorealism or unnecessary detail.
