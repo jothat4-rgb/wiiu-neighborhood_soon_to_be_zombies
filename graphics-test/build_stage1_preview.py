@@ -184,7 +184,7 @@ sun=bpy.context.object; sun.name="Late afternoon sun"; sun.rotation_euler=(math.
 sun.data.energy=2.0; sun.data.angle=math.radians(18)
 
 scene=bpy.context.scene
-scene.render.engine="BLENDER_EEVEE_NEXT"
+scene.render.engine="BLENDER_EEVEE"
 scene.eevee.taa_render_samples=32
 scene.render.resolution_x=1400; scene.render.resolution_y=900; scene.render.resolution_percentage=100
 scene.view_settings.view_transform="AgX"
