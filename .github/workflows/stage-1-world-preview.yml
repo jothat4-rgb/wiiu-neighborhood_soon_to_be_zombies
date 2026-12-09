@@ -6,6 +6,7 @@ on:
     paths:
       - "graphics-test/build_stage1_preview.py"
       - ".github/workflows/stage-1-world-preview.yml"
+      - "mygamefiles.zip"
 
 permissions:
   contents: read
@@ -17,17 +18,26 @@ jobs:
     steps:
       - name: Get project files
         uses: actions/checkout@v4
+        with:
+          lfs: true
 
-      - name: Install Blender
+      - name: Install Blender and archive tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender libegl1 libgl1 libgles2 libgbm1
+          sudo apt-get install -y blender p7zip-full libegl1 libgl1 libgles2 libgbm1
 
-      - name: Build and render the original test neighborhood
+      - name: Extract original neighborhood models and textures
         run: |
-          blender --background --factory-startup \
-            --python graphics-test/build_stage1_preview.py \
-            --python-exit-code 1
+          7z t mygamefiles.zip
+          mkdir -p extracted
+          7z x -y -oextracted mygamefiles.zip
+          test -s extracted/output/neighborhood.obj
+          test -s extracted/output/neighborhood.mtl
+          test -d extracted/output/textures
+
+      - name: Build and render original neighborhood with ground and horizon
+        run: |
+          blender --background --factory-startup --python graphics-test/build_stage1_preview.py --python-exit-code 1
 
       - name: Save preview images and Blender scene
         uses: actions/upload-artifact@v4
