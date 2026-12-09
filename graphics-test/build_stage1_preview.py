@@ -2,7 +2,7 @@ import bpy, math, os, random
 from mathutils import Vector
 
 random.seed(27)
-OUT = "/tmp/stage1-preview"
+OUT = "stage1-preview"
 os.makedirs(OUT, exist_ok=True)
 
 # Start with a clean scene.
