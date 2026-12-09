@@ -191,7 +191,7 @@ world=bpy.data.worlds.new("Overcast late afternoon");world.use_nodes=True
 world.node_tree.nodes["Background"].inputs["Color"].default_value=(.28,.34,.40,1)
 world.node_tree.nodes["Background"].inputs["Strength"].default_value=.62;scene.world=world
 bpy.ops.object.light_add(type="SUN",location=(0,-25,35));sun=bpy.context.object
-sun.data.energy=1.8;sun.data.angle=math.radians(12);sun.rotation_euler=Vector((0,0,0)-sun.location).to_track_quat("-Z","Y").to_euler()
+sun.data.energy=1.8;sun.data.angle=math.radians(12);sun.rotation_euler=(Vector((0,0,0))-sun.location).to_track_quat("-Z","Y").to_euler()
 
 def camera_render(name,loc,target,lens=45):
     bpy.ops.object.camera_add(location=loc);cam=bpy.context.object
