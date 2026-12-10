@@ -190,28 +190,41 @@ def tree(x,y,s=1):
         bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2,radius=sz*s,location=(x+dx*s,y+dy*s,dz*s))
         o=bpy.context.object;o.name="Irregular tree crown";o.scale=(1,.88,1.18);o.data.materials.append(random.choice(leaves))
 
-# Ground plane and road cross-section.
-cube("Terrain base",(0,0,-.28),(66,54,.55),grass)
-cube("Residential asphalt road",(0,-15,.015),(66,10,.12),asphalt)
-cube("Left sidewalk",(0,-9.35,.09),(66,1.25,.18),concrete,.035)
-cube("Right sidewalk",(0,-20.65,.09),(66,1.25,.18),concrete,.035)
-cube("Left curb",(0,-8.68,.13),(66,.18,.28),concrete,.035)
-cube("Right curb",(0,-21.32,.13),(66,.18,.28),concrete,.035)
-# Dashed centerline, subtle road-edge wear, and storm drains.
-road_mark=mat("Faded warm road marking",(.55,.52,.43))
-for x in range(-30,32,7):
-    cube("Faded road center marking",(x,-15,.083),(3.2,.12,.012),road_mark,.005)
-for y in (-10.18,-19.82):
-    cube("Road edge worn strip",(0,y,.079),(65,.055,.012),mat("Road edge variation",(.075,.078,.075)),.004)
-for x in (-23,0,23):
-    cube("Storm drain frame",(x,-9.05,.19),(.72,.24,.035),metal,.015)
-    for k in range(6):
-        cube("Storm drain slot",(x-.27+k*.108,-9.05,.211),(.035,.19,.012),darktrim,.003)
-
-# Sidewalk expansion joints: evenly spaced cuts make the pavement read as poured slabs.
-for side_y in (-9.35,-20.65):
-    for x in range(-32,33,3):
-        cube("Sidewalk expansion joint",(x,side_y,.184),(.018,1.12,.008),darktrim,.002)
+# Ground plane and a complete residential street cross-section.
+# The street is intentionally unmarked: a quiet neighborhood road, not a highway.
+cube("Continuous terrain base",(0,0,-.34),(70,58,.68),grass)
+cube("Residential asphalt road",(0,-15,.015),(70,9.2,.12),asphalt)
+# Narrow concrete gutters sit between asphalt and raised curb faces.
+for side in (-1,1):
+    curb_y=-15+side*4.72
+    gutter_y=-15+side*4.53
+    cube("Cast concrete curb gutter",(0,gutter_y,.075),(70,.34,.10),concrete,.018)
+    cube("Continuous raised concrete curb",(0,curb_y,.16),(70,.18,.30),concrete,.035)
+# Continuous sidewalks beyond the curb, with believable slab joints.
+cube("Left residential sidewalk",(0,-9.95,.105),(70,1.65,.18),concrete,.035)
+cube("Right residential sidewalk",(0,-20.05,.105),(70,1.65,.18),concrete,.035)
+# Slightly darker asphalt edge wear and occasional repaired patches; no painted center stripe.
+edge_asphalt=mat("Subtle asphalt edge wear",(.065,.071,.070))
+patch_asphalt=mat("Repaired asphalt patch",(.075,.079,.076))
+for side in (-1,1):
+    cube("Worn asphalt edge",(0,-15+side*4.39,.079),(69,.045,.012),edge_asphalt,.004)
+for px,py,pw,pl in [(-18,-17.4,2.1,.85),(7,-12.7,1.5,.65),(25,-16.8,2.5,.75)]:
+    cube("Subtle asphalt repair patch",(px,py,.082),(pw,pl,.012),patch_asphalt,.04)
+# Sidewalk expansion joints and occasional control joints.
+for side_y in (-9.95,-20.05):
+    for x in range(-34,35,3):
+        cube("Sidewalk expansion joint",(x,side_y,.199),(.018,1.52,.008),darktrim,.002)
+# Storm drains sit in the gutter, aligned with the curb rather than floating on the sidewalk.
+for x in (-25,-5,15,30):
+    for gy in (-10.23,-19.77):
+        cube("Storm drain frame",(x,gy,.145),(.72,.30,.035),metal,.015)
+        for k in range(6):
+            cube("Storm drain slot",(x-.27+k*.108,gy,.166),(.035,.23,.012),darktrim,.003)
+# Two subtle curb ramps at the ends of the block.
+for x in (-33,33):
+    for side_y in (-9.95,-20.05):
+        ramp=cube("Sidewalk curb ramp",(x,side_y,.105),(1.8,1.25,.12),concrete,.025)
+        ramp.rotation_euler[2]=0
 
 # Three houses with staggered placement and individual yard areas.
 house(-19,0,0)
@@ -219,7 +232,10 @@ house(0,1.0,1)
 house(19,0,2)
 # Driveways from each property to the street-side sidewalk.
 for x,w in [(-19,3.2),(0,3.0),(19,4.0)]:
-    cube("Concrete driveway",(x,-6.2,.105),(w,5.0,.17),concrete,.025)
+    # Each driveway crosses the lawn, sidewalk, gutter and curb as one continuous apron.
+    cube("Concrete driveway apron",(x,-7.45,.112),(w,7.35,.17),concrete,.025)
+    # Expansion joint at the sidewalk edge keeps the driveway from reading as one huge slab.
+    cube("Driveway sidewalk joint",(x,-9.95,.204),(w-.12,.025,.012),darktrim,.003)
 # Front lawns are separate slightly varied plots.
 for x,w in [(-19,18),(0,16),(19,20)]:
     cube("Front lawn",(x,-3.0,.005),(w,6.8,.10),grass)
@@ -259,6 +275,17 @@ for y in range(-24,26,2):
         bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1,radius=.60,location=(x,y,.68))
         hedge=bpy.context.object; hedge.name="Perimeter clipped hedge"
         hedge.scale=(.72,1.0,.9); hedge.data.materials.append(leaves[(y+24)%3])
+# Real-world neighborhood street furniture: fire hydrant and utility service details.
+hydrant_red=mat("Fire hydrant safety red",(.55,.055,.035),.55,.18)
+for hx in (-29,11):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=12,radius=.16,depth=.62,location=(hx,-10.52,.43))
+    hy=bpy.context.object; hy.name="Residential fire hydrant barrel"; hy.data.materials.append(hydrant_red)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=12,radius=.22,depth=.12,location=(hx,-10.52,.78))
+    hy=bpy.context.object; hy.name="Fire hydrant bonnet"; hy.data.materials.append(hydrant_red)
+    for side in (-1,1):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=10,radius=.075,depth=.18,location=(hx+side*.20,-10.52,.56),rotation=(0,math.pi/2,0))
+        hy=bpy.context.object; hy.name="Fire hydrant side outlet"; hy.data.materials.append(metal)
+
 # Mailboxes with posts and simple boxes.
 for x in [-25,-6,13]:
     bpy.ops.mesh.primitive_cylinder_add(vertices=10,radius=.075,depth=1.2,location=(x,-7.1,.7))
@@ -309,6 +336,7 @@ mesh_objects=[o for o in bpy.context.scene.objects if o.type=="MESH"]
 triangles=sum(len(p.vertices)-2 for o in mesh_objects for p in o.data.polygons)
 print("SCENE AUDIT: objects=",len(bpy.context.scene.objects),
       "mesh_objects=",len(mesh_objects),"approx_triangles=",triangles)
+print("ROAD AUDIT: unmarked residential asphalt, raised curbs, gutters, continuous sidewalks, driveway aprons, slab joints, storm drains and hydrants.")
 print("AWNING AUDIT: wall-mounted canopy with short triangular gussets; no ground-reaching posts.")
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT,"three_house_neighborhood_prototype.blend"))
 print("SUCCESS: upgraded three-house neighborhood prototype rendered.")
