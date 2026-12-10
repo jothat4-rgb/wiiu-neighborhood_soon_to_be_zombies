@@ -70,6 +70,18 @@ def window(x,y,z,w=1.0,h=1.15,front=True):
     cube("Window center mullion",(x,y-.075,z),(.025,.04,h),darktrim,.004)
     cube("Window crossbar",(x,y-.075,z),(w,.04,.025),darktrim,.004)
 
+
+def side_window(x,y,z,w=1.15,h=1.20,side=1):
+    # Side-wall window assembly. The glass and trim face outward along +/- X.
+    face_x=x+side*.045
+    cube("Recessed side window glass",(face_x,y,z),(.045,w-.10,h-.10),glass,.012)
+    cube("Side window near frame",(face_x+side*.045,y-w/2,z),(.075,.055,h+.10),trim,.008)
+    cube("Side window far frame",(face_x+side*.045,y+w/2,z),(.075,.055,h+.10),trim,.008)
+    cube("Side window head",(face_x+side*.045,y,z+h/2),(.075,w+.10,.055),trim,.008)
+    cube("Side window sill",(face_x+side*.075,y,z-h/2),(.12,w+.14,.075),trim,.012)
+    cube("Side window vertical mullion",(face_x+side*.08,y,z),(.04,.025,h),darktrim,.004)
+    cube("Side window horizontal mullion",(face_x+side*.08,y,z),(.04,w,.025),darktrim,.004)
+
 def house(cx,cy,kind):
     # Distinct footprints and heights, all sized like ordinary single-storey homes.
     if kind==0: w,d,h=9.2,8.4,2.85
@@ -93,6 +105,16 @@ def house(cx,cy,kind):
     for ox,oz,ow,oh in openings:
         cutter=cube("Temporary wall opening cutter",(ox,front_y+.12,oz),(ow,.42,oh),None)
         mod=wall_obj.modifiers.new("Architectural wall opening","BOOLEAN")
+        mod.operation="DIFFERENCE"; mod.solver="EXACT"; mod.object=cutter
+        bpy.context.view_layer.objects.active=wall_obj
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+        bpy.data.objects.remove(cutter,do_unlink=True)
+    # Matching side-wall openings prevent the side elevations from reading as blank boxes.
+    side_window_y=cy+1.0
+    for side in (-1,1):
+        cutter=cube("Temporary side window opening cutter",
+                    (cx+side*(w/2-.12),side_window_y,z+1.82),(.42,1.30,1.28),None)
+        mod=wall_obj.modifiers.new("Side elevation window opening","BOOLEAN")
         mod.operation="DIFFERENCE"; mod.solver="EXACT"; mod.object=cutter
         bpy.context.view_layer.objects.active=wall_obj
         bpy.ops.object.modifier_apply(modifier=mod.name)
@@ -163,6 +185,27 @@ def house(cx,cy,kind):
     for wx in positions: window(wx,front_y,z+1.85,win_w,win_h)
     if kind==1:
         window(cx-1.1,front_y,z+2.15,.78,1.55)
+    # Realistic facade articulation: corner boards, window shutters, and a framed gable vent.
+    for edge_x in (cx-w/2+.10,cx+w/2-.10):
+        cube("Front facade corner board",(edge_x,front_y-.055,z+h/2),(.16,.11,h-.08),trim,.018)
+    for wx in positions:
+        shutter_w=.30
+        for shutter_side in (-1,1):
+            sx=wx+shutter_side*(win_w/2+.19)
+            cube("Raised wooden window shutter",(sx,front_y-.075,z+1.85),(shutter_w,.075,win_h+.12),wood,.018)
+            for slat in range(5):
+                cube("Shutter horizontal slat",(sx,front_y-.12,z+1.35+slat*.25),
+                     (shutter_w-.045,.035,.035),trim,.006)
+    # Small triangular gable vent, centered above the front windows.
+    bpy.ops.mesh.primitive_torus_add(major_radius=.22,minor_radius=.045,major_segments=20,
+        minor_segments=8,location=(cx,front_y-.055,z+h+roof_rise*.58),rotation=(math.pi/2,0,0))
+    vent=bpy.context.object; vent.name="Round framed gable attic vent"; vent.data.materials.append(trim)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=20,radius=.19,depth=.035,
+        location=(cx,front_y-.055,z+h+roof_rise*.58),rotation=(math.pi/2,0,0))
+    ventglass=bpy.context.object; ventglass.name="Dark gable vent inset"; ventglass.data.materials.append(darktrim)
+    # Side windows are cut into both side elevations and receive matching exterior trim.
+    for side in (-1,1):
+        side_window(cx+side*(w/2-.015),side_window_y,z+1.82,1.20,1.18,side)
     # Side windows and garage/side extension distinguish house 3.
     if kind==2:
         cube("Attached single garage",(cx+w/2+1.35,cy+.65,z+1.35),(2.7,4.8,2.7),wall,.05)
@@ -337,6 +380,7 @@ triangles=sum(len(p.vertices)-2 for o in mesh_objects for p in o.data.polygons)
 print("SCENE AUDIT: objects=",len(bpy.context.scene.objects),
       "mesh_objects=",len(mesh_objects),"approx_triangles=",triangles)
 print("ROAD AUDIT: unmarked residential asphalt, raised curbs, gutters, continuous sidewalks, driveway aprons, slab joints, storm drains and hydrants.")
+print("HOUSE AUDIT: front corner boards, shuttered windows, framed gable vents, and cut-through side windows added.")
 print("AWNING AUDIT: wall-mounted canopy with short triangular gussets; no ground-reaching posts.")
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT,"three_house_neighborhood_prototype.blend"))
 print("SUCCESS: upgraded three-house neighborhood prototype rendered.")
